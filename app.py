@@ -19,9 +19,9 @@ from bike_api import SAMPLE_KEY, BikeApiError, fetch_stations, search, summarize
 # ===================== 학생이 바꿔 볼 값 =====================
 APP_TITLE = "지금 따릉이 남은 대여소 찾기"
 APP_LIMITS = [
-    "남은 자전거 수는 서울시가 공개한 실시간 값이며, 화면을 연 뒤에도 계속 바뀐다.",
-    "이 화면의 숫자는 AI 예측값이 아니라 서울시 API의 응답값이다.",
-    "대여소에 도착했을 때 자전거가 있다는 보장은 없다.",
+    "이 앱은 AI 예측이나 추천을 하지 않고, 서울시 API가 돌려준 대여소 현황을 그대로 보여 준다.",
+    "자전거 수는 조회 시점의 값이다. 화면을 본 뒤 대여소에 도착했을 때도 자전거가 있다는 보장은 없다.",
+    "이름 검색과 0대 필터는 현재 화면에 받은 자료만 거른다. 새 자료를 받으려면 '새로 받기'를 누른다.",
 ]
 # ============================================================
 
@@ -51,16 +51,29 @@ if key == SAMPLE_KEY:
 
 word = st.text_input("대여소 이름 검색 (예: 합정역)", help="대여소 이름만 적는다. 이름·전화번호 같은 개인정보는 적지 않는다.")
 found = search(df, word)
+zero_only = st.checkbox("남은 자전거가 0대인 대여소만 보기")
+if zero_only:
+    found = found[found["남은 자전거"] == 0]
 
 cols = st.columns(3)
 for col, (label, value) in zip(cols, summarize(found).items()):
     col.metric(label, value)
 
-st.dataframe(found[["대여소", "남은 자전거", "거치대 수"]], hide_index=True, width="stretch")
-st.map(found, latitude="lat", longitude="lon", size=30)
+if found.empty:
+    st.info("조건에 맞는 대여소가 없다.")
+else:
+    st.dataframe(found[["대여소", "남은 자전거", "거치대 수"]], hide_index=True, width="stretch")
+    st.map(found, latitude="lat", longitude="lon", size=30)
 
 st.caption(f"받은 시각: {fetched_at:%Y-%m-%d %H:%M:%S} (한국 시각)")
 st.caption("출처: 서울 열린데이터광장, 서울시 공공자전거 실시간 대여정보")
 with st.expander("이 화면의 한계"):
     for line in APP_LIMITS:
         st.write("- " + line)
+    st.caption("처음 보는 사람에게 이 안내를 보여 주고, 숫자를 믿을 때 주의할 점을 자기 말로 설명해 달라고 해 보세요.")
+with st.expander("입력과 개인정보 처리 (표 13.6)"):
+    st.write("**꼭 필요한 입력:** 대여소 이름 검색은 선택 사항이다. 이름이나 연락처 같은 개인정보는 필요 없다.")
+    st.write("**입력이 가는 곳:** 검색어는 화면을 다시 계산하기 위해 Streamlit 서버로 전송된다. 앱 서버가 서울시 API에 대여소 자료를 요청하지만 검색어 자체는 API에 보내지 않는다.")
+    st.write("**저장 여부:** 앱 코드는 검색어를 파일이나 데이터베이스에 영구 저장하지 않는다. 입력은 현재 Streamlit 세션에서 사용되고, 대여소 API 응답은 서버에서 60초 동안 캐시한다.")
+    st.write("**사람에 대한 판정:** 사람을 평가하지 않는다. 공개된 대여소별 자전거 현황만 표시한다.")
+    st.caption("배포 앱에서는 입력이 Streamlit 서버로 전송된다. 검색 칸에는 개인정보를 입력하지 않는다.")
